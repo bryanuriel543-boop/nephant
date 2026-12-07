@@ -1,248 +1,735 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Nephant</title>
-  <meta name="description" content="Nephant: prototipo escolar de filtro de agua con Arduino y sensores de pH, TDS y dureza.">
-  <link rel="icon" type="image/png" href="img/favicon.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Lexend:wght@500;600;700&family=Nunito+Sans:wght@400;700&display=swap">
-  <link rel="stylesheet" href="styles.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Nephant</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Lexend:wght@400;500;600;700;800&family=Nunito+Sans:wght@400;600;700&display=swap">
+<style>
+/* VOICE: proyecto de ingeniería serio, limpio y confiable, con el cariño de un prototipo escolar.
+   IDEA: un panel de control de una planta de agua: el agua se mide, se decide y se distribuye.
+   PICTURE: escena animada toma → contenedor Nephant → válvula → jardín, casa o recirculación.
+   COLOUR and TYPE: azul marino del logo, azul medio, celeste de la gota; Lexend para títulos, Nunito Sans para texto.
+   LAYOUT: portada oscura a todo lo ancho, bandas alternas claras, simulación grande con panel lateral. */
+:root{
+  --navy:#0b2647;--navy-2:#0f2d52;--ink:#0f2d52;--ink-soft:#4a6380;--blue:#1f7cc0;--sky:#4fb6e3;
+  --mist:#eaf5fb;--bg:#f7fbfe;--surface:#ffffff;--line:#d6e6f2;--pipe:#c6d6e3;
+  --ok:#1f9d6b;--warn:#d49a12;--bad:#d2493f;
+  --f-display:"Lexend","Trebuchet MS",system-ui,sans-serif;
+  --f-body:"Nunito Sans","Segoe UI",system-ui,sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,"Courier New",monospace;
+  --shadow:0 1px 2px rgba(15,45,82,.06),0 12px 32px rgba(15,45,82,.08);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--ink:#e4f1fb;--ink-soft:#a9c3da;--blue:#5fb0ea;--sky:#7fd0f2;--mist:#0f2440;--bg:#091a2d;--surface:#10273f;--line:#22405e;--pipe:#2b4a69;--ok:#46c48f;--warn:#e8b440;--bad:#ef6f64;--shadow:0 12px 32px rgba(0,0,0,.35);color-scheme:dark}}
+:root[data-theme="dark"]{--ink:#e4f1fb;--ink-soft:#a9c3da;--blue:#5fb0ea;--sky:#7fd0f2;--mist:#0f2440;--bg:#091a2d;--surface:#10273f;--line:#22405e;--pipe:#2b4a69;--ok:#46c48f;--warn:#e8b440;--bad:#ef6f64;--shadow:0 12px 32px rgba(0,0,0,.35);color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 var(--f-body);overflow-x:clip;padding-bottom:env(safe-area-inset-bottom,0px)}
+img{max-width:100%;height:auto}
+a{color:var(--blue)}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--sky);outline-offset:3px;border-radius:6px}
+h1,h2,h3{font-family:var(--f-display);line-height:1.1;text-wrap:balance;margin:0}
+h2{font-size:clamp(1.9rem,4vw,2.75rem);font-weight:700;letter-spacing:-.01em}
+h3{font-size:1.2rem;font-weight:600}
+p{margin:0}
+.wrap{max-width:76rem;margin:0 auto;padding-inline:max(20px,env(safe-area-inset-left,0px))}
+section{padding-block:clamp(3.5rem,7vw,6rem)}
+section.band{background:var(--mist)}
+.kicker{font-family:var(--f-display);font-weight:600;font-size:.95rem;color:var(--blue)}
+.sec-head{display:grid;gap:.75rem;margin-bottom:2.5rem;max-width:46rem}
+.lede{font-size:1.2rem;color:var(--ink-soft);max-width:42rem}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:clamp(1.5rem,4vw,3.5rem);align-items:start}
+.btn{display:inline-flex;align-items:center;gap:.5rem;min-height:46px;padding:.75rem 1.35rem;border-radius:999px;font-weight:700;text-decoration:none;font-size:.95rem;border:0;cursor:pointer;font-family:var(--f-body)}
+.btn-primary{background:var(--sky);color:#06223f}
+.btn-primary:hover{background:#7fd0f2}
+.btn-line{border:1.5px solid rgba(255,255,255,.45);color:#fff}
+.btn-line:hover{border-color:#fff}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+@media (max-width:860px){.two{grid-template-columns:1fr}}
+</style>
 </head>
 <body>
 
+<style>
+.top{position:sticky;top:0;z-index:40;background:rgba(11,38,71,.86);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid rgba(255,255,255,.08);padding-top:env(safe-area-inset-top,0px)}
+.top .wrap{display:flex;align-items:center;gap:1.25rem;height:64px}
+.brand{display:flex;align-items:center;gap:.6rem;text-decoration:none;color:#fff;font-family:var(--f-display);font-weight:700;font-size:1.2rem;flex:none}
+.brand img{width:38px;height:38px;background:#fff;border-radius:50%;padding:3px}
+.nav{display:flex;gap:1.25rem;margin-left:auto;overflow-x:auto;scrollbar-width:none;font-size:.92rem}
+.nav::-webkit-scrollbar{display:none}
+.nav a{color:#bcd6ec;text-decoration:none;white-space:nowrap;padding:.3rem 0}
+.nav a:hover{color:#fff}
+.top .btn{min-height:40px;padding:.5rem 1rem;font-size:.85rem;flex:none}
+@media (max-width:760px){.top .btn{display:none}.nav{gap:1rem}}
+</style>
 <header class="top">
   <div class="wrap">
     <a class="brand" href="#inicio"><img src="img/elefante.png" alt="">Nephant</a>
     <nav class="nav" aria-label="Secciones">
       <a href="#que-es">Qué es</a>
-      <a href="#objetivo">Objetivo</a>
       <a href="#como-funciona">Cómo funciona</a>
+      <a href="#simulacion">Simulación</a>
       <a href="#sensores">Sensores</a>
+      <a href="#soy-usuario">Soy usuario</a>
       <a href="#componentes">Componentes</a>
       <a href="#equipo">Equipo</a>
     </nav>
+    <a class="btn btn-primary" href="#simulacion">Ver simulación</a>
   </div>
 </header>
 
+<style>
+.hero{position:relative;background:radial-gradient(1200px 500px at 80% 10%,#1f5f99 0%,transparent 60%),radial-gradient(800px 400px at 0% 100%,#123c6b 0%,transparent 60%),var(--navy);color:#fff;overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:1.1fr 1fr;gap:3rem;align-items:center;padding-block:clamp(3.5rem,8vw,6.5rem) clamp(5rem,9vw,7.5rem);position:relative;z-index:1}
+.hero .kicker{color:var(--sky)}
+.hero h1{font-size:clamp(2.6rem,6.2vw,4.4rem);font-weight:800;letter-spacing:-.02em;line-height:1.02}
+.hero .lede{color:#c6dcef;font-size:1.25rem}
+.hero-copy{display:grid;gap:1.5rem}
+.cta{display:flex;gap:.75rem;flex-wrap:wrap}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:rgba(255,255,255,.12);border-radius:16px;overflow:hidden;margin-top:.5rem}
+.stat{background:rgba(11,38,71,.72);padding:1rem .9rem}
+.stat b{display:block;font-family:var(--f-display);font-size:1.6rem;font-weight:700;color:#fff;line-height:1.1}
+.stat span{font-size:.82rem;color:#a9c3da}
+.device{position:relative;justify-self:center;width:min(420px,100%);background:linear-gradient(160deg,rgba(255,255,255,.14),rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.18);border-radius:28px;padding:1.6rem;box-shadow:0 30px 80px rgba(0,0,0,.35);backdrop-filter:blur(6px)}
+.device-top{display:flex;align-items:center;gap:1rem}
+.badge-logo{width:92px;height:92px;border-radius:50%;background:#fff;display:grid;place-items:center;flex:none;box-shadow:0 0 0 6px rgba(79,182,227,.25);animation:float 5s ease-in-out infinite}
+.badge-logo img{width:80%}
+@keyframes float{50%{transform:translateY(-6px)}}
+.device-top b{font-family:var(--f-display);font-size:1.3rem;display:block}
+.device-top span{color:#a9c3da;font-size:.9rem}
+.lcd{margin-top:1.25rem;background:#17406b;border-radius:12px;padding:12px;box-shadow:inset 0 0 0 2px #0d2a49}
+.lcd-screen{background:#9fd36b;color:#1d3a12;font-family:var(--f-mono);font-size:clamp(.95rem,3.6vw,1.15rem);padding:.6rem .8rem;border-radius:5px;white-space:pre;line-height:1.45;overflow:hidden}
+.lcd-foot{display:flex;justify-content:space-between;align-items:center;margin-top:9px;font-family:var(--f-mono);font-size:.7rem;color:#a9c9e6}
+.leds{display:flex;gap:7px}
+.led{width:12px;height:12px;border-radius:50%;background:#2b4a69}
+.led.g{background:#3fdc8f;box-shadow:0 0 12px #3fdc8f}
+.chips{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1.1rem}
+.chip-d{font-size:.8rem;padding:.35rem .75rem;border-radius:999px;background:rgba(255,255,255,.1);color:#dcecf8;border:1px solid rgba(255,255,255,.14);white-space:nowrap}
+.bubbles span{position:absolute;bottom:-40px;border-radius:50%;background:rgba(127,208,242,.18);border:1px solid rgba(127,208,242,.3);animation:rise linear infinite}
+@keyframes rise{to{transform:translateY(-120vh)}}
+.wave{position:absolute;left:0;right:0;bottom:-1px;width:100%;height:70px;display:block}
+@media (max-width:900px){.hero .wrap{grid-template-columns:1fr}.device{order:-1}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
 <main id="inicio">
-  <div class="hero">
-    <div class="wrap">
-      <div class="hero-copy">
-        <p class="eyebrow">Prototipo escolar · Arduino</p>
-        <p class="slogan">Transparencia en cada gota</p>
-        <h1>Agua limpia que <span>se puede medir</span></h1>
-        <p class="lede">Nephant es un filtro de agua de bajo costo que limpia el agua y, al mismo tiempo, mide su pH, sus sólidos disueltos (TDS) y su dureza para decirte si mejoró.</p>
-        <div class="cta">
-          <a class="btn btn-primary" href="#como-funciona">Ver cómo funciona</a>
-          <a class="btn btn-ghost" href="#sensores">Conocer los sensores</a>
-        </div>
+<div class="hero">
+  <div class="bubbles" aria-hidden="true">
+    <span style="left:6%;width:14px;height:14px;animation-duration:14s"></span>
+    <span style="left:18%;width:8px;height:8px;animation-duration:10s;animation-delay:-4s"></span>
+    <span style="left:42%;width:18px;height:18px;animation-duration:18s;animation-delay:-8s"></span>
+    <span style="left:63%;width:10px;height:10px;animation-duration:12s;animation-delay:-2s"></span>
+    <span style="left:78%;width:22px;height:22px;animation-duration:20s;animation-delay:-11s"></span>
+    <span style="left:92%;width:9px;height:9px;animation-duration:11s;animation-delay:-6s"></span>
+  </div>
+  <div class="wrap">
+    <div class="hero-copy">
+      <p class="kicker">Transparencia en cada gota</p>
+      <h1>Agua limpia que se puede medir</h1>
+      <p class="lede">Nephant es un filtro de agua de bajo costo que limpia el agua, mide su pH, sus sólidos disueltos y su dureza, y decide a dónde mandarla: a tu casa, a tus plantas o de regreso al filtro.</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="#simulacion">Ver la simulación</a>
+        <a class="btn btn-line" href="#soy-usuario">Soy usuario</a>
       </div>
-      <div class="hero-visual">
-        <div class="logo-badge"><img src="img/elefante.png" alt="Logo de Nephant: un elefante azul que sostiene una gota de agua con la trompa"></div>
-        <div class="lcd" role="img" aria-label="Ejemplo de lo que muestra la pantalla: pH 7.2, TDS 180 ppm, dureza 95 mg/L, agua apta">
-          <div class="lcd-screen">pH 7.2  TDS 180
+      <div class="stats">
+        <div class="stat"><b>5</b><span>capas de filtrado</span></div>
+        <div class="stat"><b>4</b><span>lecturas por muestra</span></div>
+        <div class="stat"><b>2 s</b><span>entre cada lectura</span></div>
+        <div class="stat"><b>WiFi</b><span>app y página web</span></div>
+      </div>
+    </div>
+    <div class="device" role="img" aria-label="Módulo Nephant con pantalla que muestra pH 7.2, TDS 180, dureza 95 y agua apta">
+      <div class="device-top">
+        <div class="badge-logo"><img src="img/elefante.png" alt=""></div>
+        <div><b>Módulo Nephant</b><span>ESP32 · sensores de pH, TDS y temperatura</span></div>
+      </div>
+      <div class="lcd">
+        <div class="lcd-screen">pH 7.2  TDS 180
 Dur 95   &gt;APTA</div>
-          <div class="lcd-foot"><span>LCD 16x2 · lectura de ejemplo</span><span class="leds"><i class="led on-ok"></i><i class="led warn"></i><i class="led bad"></i></span></div>
-        </div>
+        <div class="lcd-foot"><span>LCD 16x2 · lectura de ejemplo</span><span class="leds"><i class="led g"></i><i class="led"></i><i class="led"></i></span></div>
+      </div>
+      <div class="chips">
+        <span class="chip-d">pH 7.2</span><span class="chip-d">TDS 180 ppm</span><span class="chip-d">Dureza 95 mg/L</span><span class="chip-d">21.5 °C</span>
       </div>
     </div>
   </div>
+  <svg class="wave" viewBox="0 0 1440 70" preserveAspectRatio="none" aria-hidden="true"><path d="M0 40 C 240 80 480 0 720 30 S 1200 70 1440 30 V70 H0 Z" style="fill:var(--bg)"/></svg>
+</div>
 
-  <section id="que-es">
-    <div class="wrap two">
-      <div class="sec-head">
-        <p class="eyebrow">Qué es Nephant</p>
+<style>
+.callout{border-left:4px solid var(--warn);background:var(--surface);padding:1rem 1.25rem;border-radius:0 12px 12px 0;color:var(--ink-soft);box-shadow:var(--shadow)}
+.callout strong{color:var(--ink)}
+.prose{display:grid;gap:1.1rem}
+.pillars{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;margin-top:3rem}
+.pillar{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:1.5rem;box-shadow:var(--shadow);display:grid;gap:.5rem}
+.pillar .ic{width:44px;height:44px;border-radius:12px;background:var(--mist);display:grid;place-items:center}
+.pillar p{color:var(--ink-soft);font-size:.95rem}
+@media (max-width:760px){.pillars{grid-template-columns:1fr}}
+</style>
+<section id="que-es">
+  <div class="wrap">
+    <div class="two">
+      <div class="sec-head" style="margin:0">
+        <p class="kicker">Qué es Nephant</p>
         <h2>El agua no dice a simple vista si es segura</h2>
       </div>
       <div class="prose">
         <p>Muchas familias toman agua de la llave, de pozo o de garrafón sin saber si es segura. A simple vista no se nota si el agua es ácida, si trae demasiadas sales disueltas o si es muy dura, y medirlo en un laboratorio es caro y tardado.</p>
-        <p>Nephant une dos ideas: <strong>limpiar el agua y comprobarlo con datos</strong>. Un filtro casero de cinco capas hace la limpieza, y un Arduino con sensores mide la calidad del agua antes y después de filtrarla.</p>
+        <p>Nephant une dos ideas: <strong>limpiar el agua y comprobarlo con datos</strong>. Un filtro de cinco capas hace la limpieza, y un ESP32 con sensores mide la calidad del agua antes y después de filtrarla.</p>
         <p class="callout"><strong>Importante:</strong> este prototipo no mide bacterias ni metales pesados, así que no garantiza que el agua sea potable. Es una herramienta de aprendizaje y monitoreo.</p>
       </div>
     </div>
-  </section>
+    <div class="pillars">
+      <div class="pillar"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2"><path d="M4 4h16l-6 8v6l-4 2v-8z"/></svg></span><h3>Filtra</h3><p>Grava, arena, carbón activado, resina y algodón quitan partículas, cloro, olor y dureza.</p></div>
+      <div class="pillar"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></span><h3>Mide</h3><p>Sensores de pH, TDS y temperatura leen el agua cada 2 segundos y calculan la dureza.</p></div>
+      <div class="pillar"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2"><path d="M12 3v7M12 10l-7 7M12 10l7 7M5 17v4M19 17v4"/></svg></span><h3>Decide</h3><p>Con las lecturas, Nephant indica si el agua va a la casa, al jardín o de regreso al filtro.</p></div>
+    </div>
+  </div>
+</section>
 
-  <section id="objetivo" class="band">
-    <div class="wrap">
-      <div class="sec-head">
-        <p class="eyebrow">Nuestro objetivo</p>
-        <h2>Un filtro que se revisa a sí mismo</h2>
+<section id="objetivo" class="band">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="kicker">Nuestro objetivo</p>
+      <h2>Un filtro que se revisa a sí mismo</h2>
+    </div>
+    <div class="two">
+      <div class="pillar" style="padding:2rem">
+        <h3>Objetivo general</h3>
+        <p style="font-size:1.15rem;color:var(--ink);line-height:1.5">Diseñar y construir un prototipo de filtro de agua de bajo costo que, con un ESP32 y sensores de pH, TDS y dureza, mida la calidad del agua antes y después de filtrarla y muestre en una pantalla, en el celular y en esta página si es apta para consumo.</p>
+      </div>
+      <div>
+        <h3>Objetivos específicos</h3>
+        <ul class="checks">
+          <li>Investigar qué valores de pH, TDS y dureza se consideran aceptables.</li>
+          <li>Comparar los tipos de filtración y elegir las capas del filtro.</li>
+          <li>Conectar y calibrar los sensores con el ESP32.</li>
+          <li>Enviar las lecturas por WiFi a la app y a la página para monitorearlas.</li>
+          <li>Modelar el prototipo en SketchUp y armarlo físicamente.</li>
+          <li>Comparar las mediciones del agua antes y después del filtro.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+<style>
+.checks{list-style:none;padding:0;margin:1rem 0 0;display:grid;gap:.8rem}
+.checks li{position:relative;padding-left:1.8rem}
+.checks li::before{content:"";position:absolute;left:0;top:.3rem;width:14px;height:18px;background:var(--sky);clip-path:path("M7 0 C7 0 0 8 0 11 A7 7 0 0 0 14 11 C14 8 7 0 7 0 Z")}
+</style>
+
+<style>
+.filter-wrap{display:grid;grid-template-columns:minmax(220px,320px) 1fr;gap:3.5rem;align-items:start}
+.column{border:3px solid var(--line);border-radius:20px 20px 30px 30px;overflow:hidden;background:var(--surface);box-shadow:var(--shadow)}
+.cup{font-family:var(--f-mono);font-size:.8rem;text-align:center;padding:.7rem;background:var(--mist);color:var(--ink-soft)}
+.layer{display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding:1rem 1.1rem;font-weight:700;font-size:.9rem}
+.layer small{font-weight:400;opacity:.85;text-align:right}
+.l-grava{background:#8d949c;color:#fff;background-image:radial-gradient(#6e757d 2px,transparent 2.5px);background-size:12px 12px}
+.l-arena{background:#e6cf9c;color:#4a3a17;background-image:radial-gradient(#cfb67e 1px,transparent 1.5px);background-size:6px 6px}
+.l-carbon{background:#24272b;color:#f1f1f1}
+.l-resina{background:#f2d24b;color:#4a3c06;background-image:radial-gradient(#e0b92a 2px,transparent 2.5px);background-size:9px 9px}
+.l-algodon{background:#fbfbfb;color:#3a4654;border-top:1px dashed #cfd6de}
+.steps{list-style:none;padding:0;margin:0;display:grid;gap:1.4rem;counter-reset:s}
+.steps li{display:grid;grid-template-columns:2.6rem 1fr;gap:1rem;counter-increment:s}
+.steps li::before{content:counter(s);width:2.6rem;height:2.6rem;border-radius:50%;display:grid;place-items:center;background:var(--blue);color:#fff;font-family:var(--f-display);font-weight:700}
+.steps h3{font-size:1.05rem;margin-bottom:.2rem}
+.steps p{color:var(--ink-soft)}
+.types{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1.75rem}
+.type{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:.35rem .85rem;font-size:.85rem}
+.type b{color:var(--blue)}
+@media (max-width:860px){.filter-wrap{grid-template-columns:1fr}}
+</style>
+<section id="como-funciona">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="kicker">Cómo funciona</p>
+      <h2>Cinco capas y dos puntos de medición</h2>
+      <p class="lede">El agua baja por gravedad a través del filtro. Se mide al entrar y al salir, y el ESP32 compara los dos resultados.</p>
+    </div>
+    <div class="filter-wrap">
+      <div class="column" role="img" aria-label="Capas del filtro de arriba hacia abajo: grava, arena fina, carbón activado, resina de intercambio iónico y algodón">
+        <div class="cup">▼ vaso de entrada · medición 1</div>
+        <div class="layer l-grava">Grava <small>partículas grandes</small></div>
+        <div class="layer l-arena">Arena fina <small>turbidez</small></div>
+        <div class="layer l-carbon">Carbón activado <small>cloro, olor, sabor</small></div>
+        <div class="layer l-resina">Resina iónica <small>dureza</small></div>
+        <div class="layer l-algodon">Algodón <small>partículas finas</small></div>
+        <div class="cup">▼ vaso de salida · medición 2</div>
+      </div>
+      <div>
+        <ol class="steps">
+          <li><div><h3>Medir el agua sin filtrar</h3><p>Se vierte el agua en el vaso de entrada y se toman lecturas de pH, TDS, temperatura y dureza estimada.</p></div></li>
+          <li><div><h3>Filtrar por gravedad</h3><p>El agua atraviesa grava, arena, carbón activado, resina y algodón. Cada capa atrapa algo distinto.</p></div></li>
+          <li><div><h3>Medir el agua filtrada</h3><p>El agua cae en el vaso de salida y se vuelven a tomar las lecturas con los mismos sensores.</p></div></li>
+          <li><div><h3>Dar el resultado</h3><p>El ESP32 compara ambas mediciones, las muestra en la pantalla, las manda por WiFi a la app y a esta página, y enciende un LED: verde si el agua es apta, amarillo si es regular y rojo si no es apta.</p></div></li>
+        </ol>
+        <div class="types" aria-label="Tipos de filtración que usamos">
+          <span class="type"><b>Mecánica</b> · grava, arena, algodón</span>
+          <span class="type"><b>Adsorción</b> · carbón activado</span>
+          <span class="type"><b>Intercambio iónico</b> · resina</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+#simulacion{background:linear-gradient(180deg,var(--navy) 0%,#0e3157 100%);color:#fff}
+#simulacion .kicker{color:var(--sky)}
+#simulacion .lede{color:#c6dcef}
+.sim{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:1.25rem;align-items:stretch}
+.stage{background:linear-gradient(180deg,#eaf6fd 0%,#f7fbfe 70%);border-radius:22px;padding:10px;box-shadow:0 30px 80px rgba(0,0,0,.35);position:relative}
+.stage svg{display:block;width:100%;height:auto}
+.stage .tagline{position:absolute;left:18px;top:14px;font-family:var(--f-mono);font-size:.72rem;color:#4a6380;background:rgba(255,255,255,.85);padding:.2rem .6rem;border-radius:999px}
+.panel-sim{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:22px;padding:1.4rem;display:grid;gap:1.1rem;align-content:start}
+.panel-sim h3{font-size:1.05rem}
+.scen{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.scen button{display:grid;gap:.15rem;text-align:left;padding:.8rem .9rem;border-radius:14px;border:1.5px solid rgba(255,255,255,.18);background:rgba(255,255,255,.04);color:#fff;font:inherit;cursor:pointer;min-height:64px;transition:border-color .2s,background .2s}
+.scen button:hover{border-color:rgba(255,255,255,.45)}
+.scen button[aria-pressed="true"]{border-color:var(--c);background:color-mix(in srgb,var(--c) 22%,transparent)}
+.scen b{display:flex;align-items:center;gap:.45rem;font-family:var(--f-display);font-weight:600;font-size:1rem}
+.scen b::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c)}
+.scen span{font-size:.8rem;color:#a9c3da}
+.readout{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:#0d2a49;border-radius:12px;overflow:hidden;border:2px solid #0d2a49}
+.readout div{background:#9fd36b;color:#1d3a12;padding:.55rem .5rem;display:grid;gap:.05rem;text-align:center}
+.readout small{font-family:var(--f-mono);font-size:.68rem;opacity:.8}
+.readout b{font-family:var(--f-mono);font-size:1.05rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+.decision{border-radius:14px;padding:1rem;background:rgba(255,255,255,.06);display:grid;gap:.4rem}
+.dest{display:inline-flex;align-items:center;gap:.5rem;font-family:var(--f-display);font-weight:600;font-size:1.15rem}
+.dest i{width:12px;height:12px;border-radius:50%;background:#58708a}
+.dest i.ok{background:#3fdc8f;box-shadow:0 0 10px #3fdc8f}.dest i.warn{background:#e8b440;box-shadow:0 0 10px #e8b440}.dest i.bad{background:#ef6f64;box-shadow:0 0 10px #ef6f64}
+.decision p{color:#c6dcef;font-size:.92rem}
+.sim-steps{list-style:none;margin:0;padding:0;display:grid;gap:.45rem;font-size:.88rem;color:#7f9bb6}
+.sim-steps li{display:flex;gap:.6rem;align-items:center}
+.sim-steps li::before{content:"";width:10px;height:10px;border-radius:50%;border:2px solid #58708a;flex:none}
+.sim-steps li.active{color:#fff;font-weight:700}
+.sim-steps li.active::before{border-color:var(--sky);background:var(--sky);box-shadow:0 0 10px var(--sky)}
+.sim-steps li.done{color:#c6dcef}
+.sim-steps li.done::before{border-color:#3fdc8f;background:#3fdc8f}
+.sim-note{font-size:.8rem;color:#8fb0cc}
+/* escena */
+#scene{--w:#4fb6e3}
+.pipe{fill:none;stroke:#c6d6e3;stroke-width:13;stroke-linecap:round;stroke-linejoin:round}
+.flow{fill:none;stroke:var(--w);stroke-width:7;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:14 10;opacity:0;transition:opacity .35s}
+.flow.on{opacity:1;animation:flow .7s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-24}}
+.water{fill:var(--w);opacity:.78;transform-box:fill-box;transform-origin:50% 100%;transition:transform 1.6s ease,fill .6s}
+#tankWater{transform:scaleY(var(--lvl,.12))}
+.drop{fill:var(--w);opacity:0}
+.on .drop{animation:fall var(--t,.9s) linear infinite}
+@keyframes fall{0%{transform:translateY(0);opacity:0}15%{opacity:1}100%{transform:translateY(var(--d,40px));opacity:0}}
+.stream{stroke:var(--w);stroke-width:5;stroke-linecap:round;stroke-dasharray:6 5;opacity:0}
+.on .stream{opacity:1;animation:flow .5s linear infinite}
+.leaf{fill:#93ad95;transition:fill 1s}
+#garden.on .leaf{fill:#2fa45a}
+.probe{fill:#9fb3c6;transition:fill .3s}
+#scene.measuring .probe{fill:#3fdc8f;animation:blink .5s ease-in-out infinite alternate}
+@keyframes blink{to{opacity:.35}}
+.lbl{font-family:var(--f-display);font-weight:600;font-size:15px;fill:#0f2d52}
+.sub{font-family:var(--f-body);font-size:12px;fill:#4a6380}
+.room{font-family:var(--f-body);font-size:12px;font-weight:700;fill:#4a6380}
+.lcdt{font-family:var(--f-mono);font-size:13px;fill:#1d3a12}
+#valveArrow{transition:transform .6s ease}
+.win{fill:#d9ebf7;transition:fill .8s}
+#house.on .win{fill:#ffe9a6}
+@media (max-width:980px){.sim{grid-template-columns:1fr}}
+@media (max-width:420px){.scen{grid-template-columns:1fr}.readout b{font-size:.92rem}}
+</style>
+<section id="simulacion">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="kicker">Simulación</p>
+      <h2>Así decide Nephant a dónde va cada gota</h2>
+      <p class="lede">Elige el tipo de agua que llega. Nephant la recibe en su contenedor, la mide y la manda al lugar correcto: a la casa, al jardín o de regreso al filtro.</p>
+    </div>
+    <div class="sim">
+      <div class="stage">
+        <span class="tagline">Simulación con lecturas de ejemplo</span>
+        <svg id="scene" viewBox="0 0 1000 545" role="img" aria-label="Simulación: el agua llega de la toma al contenedor Nephant, se mide, y una válvula la manda al jardín, a la casa o a recirculación">
+          <defs>
+            <clipPath id="cpTank"><rect x="340" y="180" width="140" height="200" rx="14"/></clipPath>
+            <clipPath id="cpSrc"><rect x="58" y="150" width="104" height="132" rx="10"/></clipPath>
+            <linearGradient id="gGlass" x1="0" x2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".9"/><stop offset=".5" stop-color="#ffffff" stop-opacity=".35"/><stop offset="1" stop-color="#ffffff" stop-opacity=".8"/></linearGradient>
+          </defs>
+          <!-- suelo -->
+          <rect x="0" y="500" width="1000" height="45" fill="#cfe0ea"/>
+          <rect x="0" y="500" width="1000" height="4" fill="#b7cdda"/>
+
+          <!-- toma de agua -->
+          <text class="lbl" x="110" y="122" text-anchor="middle">Toma de agua</text>
+          <line x1="72" y1="290" x2="60" y2="500" stroke="#8aa3b8" stroke-width="6"/>
+          <line x1="148" y1="290" x2="160" y2="500" stroke="#8aa3b8" stroke-width="6"/>
+          <line x1="66" y1="400" x2="154" y2="400" stroke="#8aa3b8" stroke-width="4"/>
+          <rect x="50" y="140" width="120" height="152" rx="14" fill="#ffffff" stroke="#8aa3b8" stroke-width="4"/>
+          <g clip-path="url(#cpSrc)"><rect class="water" x="58" y="190" width="104" height="92" style="transform:scaleY(1)"/></g>
+          <rect x="58" y="150" width="104" height="132" rx="10" fill="url(#gGlass)" opacity=".35"/>
+
+          <!-- tuberías base -->
+          <path class="pipe" d="M170 262 H330"/>
+          <path class="pipe" d="M490 350 H545"/>
+          <path class="pipe" d="M560 332 V70 H975"/>
+          <path class="pipe" d="M578 350 H618 V285 H960"/>
+          <path class="pipe" d="M690 285 V318"/><path class="pipe" d="M780 285 V380"/><path class="pipe" d="M905 285 V385"/>
+          <path class="pipe" d="M560 368 V522 H250 V262"/>
+
+          <!-- flujos -->
+          <path id="fIn" class="flow" d="M170 262 H330"/>
+          <path id="fOut" class="flow" d="M490 350 H545"/>
+          <path id="fGarden" class="flow" d="M560 332 V70 H975"/>
+          <path id="fHouse" class="flow" d="M578 350 H618 V285 H960"/>
+          <path class="flow fH" d="M690 285 V318"/><path class="flow fH" d="M780 285 V380"/><path class="flow fH" d="M905 285 V385"/>
+          <path id="fRec" class="flow" d="M560 368 V522 H250 V262"/>
+          <text class="sub" x="405" y="538" text-anchor="middle">Recirculación: vuelve a filtrarse</text>
+
+          <!-- contenedor Nephant -->
+          <text class="lbl" x="410" y="128" text-anchor="middle">Contenedor Nephant</text>
+          <rect x="330" y="170" width="160" height="220" rx="20" fill="#ffffff" stroke="#1f7cc0" stroke-width="4"/>
+          <g clip-path="url(#cpTank)"><rect id="tankWater" class="water" x="340" y="180" width="140" height="200"/></g>
+          <rect x="340" y="180" width="140" height="200" rx="14" fill="url(#gGlass)" opacity=".3"/>
+          <g>
+            <line x1="372" y1="170" x2="372" y2="330" stroke="#4a6380" stroke-width="4"/>
+            <line x1="410" y1="170" x2="410" y2="330" stroke="#4a6380" stroke-width="4"/>
+            <line x1="448" y1="170" x2="448" y2="330" stroke="#4a6380" stroke-width="4"/>
+            <circle class="probe" cx="372" cy="334" r="8"/><circle class="probe" cx="410" cy="334" r="8"/><circle class="probe" cx="448" cy="334" r="8"/>
+            <text class="sub" x="372" y="362" text-anchor="middle" style="font-weight:700">pH</text>
+            <text class="sub" x="410" y="362" text-anchor="middle" style="font-weight:700">TDS</text>
+            <text class="sub" x="448" y="362" text-anchor="middle" style="font-weight:700">°C</text>
+          </g>
+          <rect x="318" y="146" width="184" height="30" rx="9" fill="#0f2d52"/>
+          <text x="402" y="166" text-anchor="middle" style="font-family:var(--f-display);font-weight:700;font-size:13px;letter-spacing:2px" fill="#ffffff">NEPHANT</text>
+          <circle id="stLed" cx="486" cy="161" r="6" fill="#58708a"/>
+          <rect x="350" y="390" width="120" height="14" rx="4" fill="#8aa3b8"/>
+          <rect x="318" y="414" width="184" height="66" rx="9" fill="#17406b"/>
+          <rect x="328" y="422" width="164" height="50" rx="4" fill="#9fd36b"/>
+          <text id="lcdA" class="lcdt" x="336" y="442">Esperando agua</text>
+          <text id="lcdB" class="lcdt" x="336" y="462"></text>
+
+          <!-- válvula -->
+          <circle cx="560" cy="350" r="20" fill="#0f2d52"/>
+          <g transform="translate(560 350)"><g id="valveArrow"><path d="M-9 0 H9 M3 -6 L9 0 L3 6" stroke="#7fd0f2" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+          <text class="sub" x="598" y="398" style="font-weight:700">Válvula</text>
+
+          <!-- jardín -->
+          <g id="garden">
+            <text class="lbl" x="668" y="50">Jardín · riego</text>
+            <rect x="650" y="192" width="330" height="14" rx="4" fill="#9b7b55"/>
+            <g>
+              <circle class="drop" cx="705" cy="80" r="4" style="--d:60px"/>
+              <circle class="drop" cx="780" cy="80" r="4" style="--d:60px;animation-delay:-.3s"/>
+              <circle class="drop" cx="855" cy="80" r="4" style="--d:60px;animation-delay:-.6s"/>
+              <circle class="drop" cx="930" cy="80" r="4" style="--d:60px;animation-delay:-.45s"/>
+            </g>
+            <g id="plants"></g>
+          </g>
+
+          <!-- casa -->
+          <g id="house">
+            <polygon points="632,262 810,206 988,262" fill="#0f2d52"/>
+            <text x="810" y="250" text-anchor="middle" style="font-family:var(--f-display);font-weight:700;font-size:15px" fill="#ffffff">Casa</text>
+            <rect x="645" y="262" width="330" height="238" fill="#ffffff" stroke="#8aa3b8" stroke-width="3"/>
+            <line x1="810" y1="262" x2="810" y2="500" stroke="#d6e6f2" stroke-width="3"/>
+            <rect class="win" x="732" y="300" width="34" height="40" rx="3"/>
+            <rect class="win" x="830" y="300" width="50" height="44" rx="3"/>
+            <!-- regadera -->
+            <rect x="668" y="316" width="44" height="9" rx="4.5" fill="#4a6380"/>
+            <g>
+              <circle class="drop" cx="676" cy="332" r="3" style="--d:118px;--t:.8s"/>
+              <circle class="drop" cx="686" cy="332" r="3" style="--d:118px;--t:.8s;animation-delay:-.25s"/>
+              <circle class="drop" cx="696" cy="332" r="3" style="--d:118px;--t:.8s;animation-delay:-.5s"/>
+              <circle class="drop" cx="706" cy="332" r="3" style="--d:118px;--t:.8s;animation-delay:-.15s"/>
+              <circle class="drop" cx="681" cy="332" r="3" style="--d:118px;--t:.8s;animation-delay:-.62s"/>
+              <circle class="drop" cx="701" cy="332" r="3" style="--d:118px;--t:.8s;animation-delay:-.38s"/>
+            </g>
+            <rect x="656" y="458" width="80" height="10" rx="3" fill="#b9cbd8"/>
+            <text class="room" x="696" y="490" text-anchor="middle">Regadera</text>
+            <!-- lavabo -->
+            <path d="M780 380 H764 V390" stroke="#4a6380" stroke-width="6" fill="none" stroke-linecap="round"/>
+            <line class="stream" x1="764" y1="394" x2="764" y2="424"/>
+            <path d="M740 422 H800 Q797 448 770 451 Q743 448 740 422 Z" fill="#eef4f8" stroke="#8aa3b8" stroke-width="3"/>
+            <rect x="764" y="451" width="12" height="30" fill="#b9cbd8"/>
+            <text class="room" x="770" y="496" text-anchor="middle">Lavabo</text>
+            <!-- cocina -->
+            <path d="M905 385 H888 V396" stroke="#4a6380" stroke-width="6" fill="none" stroke-linecap="round"/>
+            <line class="stream" x1="888" y1="400" x2="888" y2="428"/>
+            <rect x="826" y="432" width="140" height="66" fill="#c49a6c"/>
+            <rect x="858" y="426" width="62" height="14" rx="3" fill="#eef4f8" stroke="#8aa3b8" stroke-width="2"/>
+            <text x="896" y="476" text-anchor="middle" style="font-family:var(--f-body);font-size:12px;font-weight:700" fill="#ffffff">Cocina</text>
+          </g>
+        </svg>
+      </div>
+      <aside class="panel-sim" aria-label="Controles de la simulación">
+        <h3>¿Qué agua llega al contenedor?</h3>
+        <div class="scen" role="group" aria-label="Tipo de agua">
+          <button type="button" data-s="acida" style="--c:#f08a24" aria-pressed="false"><b>Ácida</b><span>pH 5.8 · va al jardín</span></button>
+          <button type="button" data-s="neutra" style="--c:#4fb6e3" aria-pressed="false"><b>Neutra</b><span>pH 7.2 · va a la casa</span></button>
+          <button type="button" data-s="alcalina" style="--c:#7b6cf0" aria-pressed="false"><b>Alcalina</b><span>pH 8.3 · va a la casa</span></button>
+          <button type="button" data-s="contaminada" style="--c:#a08a55" aria-pressed="false"><b>Contaminada</b><span>TDS alto · recircula</span></button>
+        </div>
+        <div class="readout" aria-live="polite">
+          <div><small>pH</small><b id="sPh">–</b></div>
+          <div><small>TDS</small><b id="sTds">–</b></div>
+          <div><small>Dureza</small><b id="sDur">–</b></div>
+          <div><small>°C</small><b id="sTemp">–</b></div>
+        </div>
+        <div class="decision">
+          <span class="dest"><i id="dLed"></i><span id="dText">Elige un tipo de agua</span></span>
+          <p id="dWhy">La válvula se mueve según lo que midan los sensores.</p>
+        </div>
+        <ol class="sim-steps" id="simSteps">
+          <li>Llega agua al contenedor</li>
+          <li>Nephant mide pH, TDS y temperatura</li>
+          <li>Decide a dónde mandarla</li>
+          <li>La distribuye</li>
+        </ol>
+        <p class="sim-note">Lecturas de ejemplo. En el prototipo real la válvula sería una electroválvula controlada por el ESP32.</p>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<style>
+.sensors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.25rem}
+.sensor{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:1.6rem;display:grid;gap:.8rem;align-content:start;box-shadow:var(--shadow)}
+.sensor .tag{font-family:var(--f-mono);font-size:.8rem;color:var(--blue)}
+.sensor p{color:var(--ink-soft)}
+.range{font-family:var(--f-mono);font-size:.85rem;color:var(--ink)!important}
+.scale{display:grid;gap:.35rem}
+.bar{position:relative;height:14px;border-radius:7px}
+.bar-ph{background:linear-gradient(90deg,#e2412f,#f08a24,#f2d12b,#7cc63f,#2fa45a,#2a8fc9,#3a55b4,#6a3aa8)}
+.bar-ph .ok{position:absolute;top:-3px;bottom:-3px;left:calc(6.5/14*100%);width:calc(2/14*100%);border:3px solid var(--ink);border-radius:6px}
+.ticks{display:flex;justify-content:space-between;font-family:var(--f-mono);font-size:.72rem;color:var(--ink-soft)}
+.seg{display:grid;gap:3px;height:14px}
+.seg span{border-radius:3px}
+.seg-tds,.seg-tds+.seg-labels{grid-template-columns:600fr 400fr 300fr}
+.seg-dur,.seg-dur+.seg-labels{grid-template-columns:60fr 60fr 60fr 70fr}
+.seg-labels{display:grid;font-size:.72rem;color:var(--ink-soft);font-family:var(--f-mono)}
+.c-ok{background:var(--ok)}.c-mid{background:var(--sky)}.c-warn{background:var(--warn)}.c-bad{background:var(--bad)}
+.note{font-size:.88rem;color:var(--ink-soft);margin-top:1.75rem;max-width:50rem}
+@media (max-width:760px){.sensors{grid-template-columns:1fr}}
+</style>
+<section id="sensores">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="kicker">Sensores</p>
+      <h2>Lo que mide Nephant</h2>
+      <p class="lede">Cada 2 segundos el ESP32 lee los sensores, convierte el voltaje en valores reales y los muestra en la pantalla, en la app y en la sección Soy usuario. Elegimos los sensores más baratos que funcionan con el ESP32.</p>
+    </div>
+    <div class="sensors">
+      <article class="sensor">
+        <span class="tag">pH · PH-4502C · GPIO 34</span>
+        <h3>Acidez del agua</h3>
+        <p>Un electrodo de vidrio genera un voltaje pequeño que cambia con el pH. La escala va de 0 a 14 y el 7 es neutro.</p>
+        <div class="scale"><div class="bar bar-ph"><span class="ok" aria-hidden="true"></span></div><div class="ticks"><span>0</span><span>ácida</span><span>7</span><span>básica</span><span>14</span></div></div>
+        <p class="range">Aceptable: 6.5 a 8.5</p>
+      </article>
+      <article class="sensor">
+        <span class="tag">TDS · TDS Meter V1.0 · GPIO 35</span>
+        <h3>Sólidos disueltos</h3>
+        <p>Dos electrodos miden qué tan bien conduce electricidad el agua. Más sales disueltas significa más conducción.</p>
+        <div class="scale"><div class="seg seg-tds"><span class="c-ok"></span><span class="c-warn"></span><span class="c-bad"></span></div><div class="seg-labels"><span>0 · buena</span><span>600 · aceptable</span><span>1000+ mg/L</span></div></div>
+        <p class="range">Buena: menos de 600 mg/L · límite usual: 1000 mg/L</p>
+      </article>
+      <article class="sensor">
+        <span class="tag">Dureza · calculada + tiras reactivas</span>
+        <h3>Calcio y magnesio</h3>
+        <p>No hay un sensor de dureza barato, así que la estimamos a partir del TDS y ajustamos el cálculo con tiras reactivas.</p>
+        <div class="scale"><div class="seg seg-dur"><span class="c-ok"></span><span class="c-mid"></span><span class="c-warn"></span><span class="c-bad"></span></div><div class="seg-labels"><span>blanda</span><span>moderada</span><span>dura</span><span>muy dura</span></div></div>
+        <p class="range">mg/L de CaCO₃: 0–60 · 61–120 · 121–180 · más de 180</p>
+      </article>
+      <article class="sensor">
+        <span class="tag">DS18B20 · GPIO 4</span>
+        <h3>Temperatura</h3>
+        <p>Un chip digital dentro de una punta metálica sumergible mide la temperatura del agua en °C.</p>
+        <p>La usamos para corregir las lecturas de TDS y pH, porque la conducción del agua cambia con el calor.</p>
+      </article>
+    </div>
+    <p class="note">Los valores aceptables son aproximados y vienen de las guías de la OMS y de la norma mexicana NOM-127-SSA1.</p>
+  </div>
+</section>
+
+<style>
+.login{display:flex;gap:.7rem;flex-wrap:wrap;align-items:end;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:1.25rem;box-shadow:var(--shadow)}
+.login label{display:grid;gap:.35rem;font-size:.88rem;color:var(--ink-soft);font-weight:700}
+.login input{font:inherit;font-size:16px;font-family:var(--f-mono);padding:.7rem .9rem;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:14rem;max-width:100%;text-transform:uppercase}
+.login button{font:inherit;font-weight:700;cursor:pointer;border:0;background:var(--blue);color:#fff;padding:.75rem 1.4rem;border-radius:999px;min-height:46px}
+.login .hint{width:100%;font-size:.85rem;color:var(--ink-soft)}
+.panel{margin-top:1.75rem;display:grid;gap:1.25rem}
+.panel-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.75rem;align-items:center}
+.badge{font-family:var(--f-mono);font-size:.75rem;padding:.25rem .7rem;border-radius:999px;border:1px solid var(--warn);color:var(--warn)}
+.badge.live{border-color:var(--ok);color:var(--ok)}
+.verdict{display:flex;gap:1rem;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:1.25rem 1.5rem;box-shadow:var(--shadow)}
+.light{width:52px;height:52px;border-radius:50%;flex:none;background:var(--ok);box-shadow:0 0 20px var(--ok);transition:background .4s,box-shadow .4s}
+.light.warn{background:var(--warn);box-shadow:0 0 20px var(--warn)}
+.light.bad{background:var(--bad);box-shadow:0 0 20px var(--bad)}
+.verdict b{font-family:var(--f-display);font-size:1.6rem;display:block;line-height:1.15}
+.verdict span{color:var(--ink-soft);font-size:.88rem}
+.readings{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem}
+.reading{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:1rem 1.1rem;display:grid;gap:.15rem;box-shadow:var(--shadow)}
+.reading .k{font-size:.85rem;color:var(--blue);font-weight:700}
+.reading .v{font-family:var(--f-display);font-size:1.6rem;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.reading .v small{font-size:.85rem;font-weight:500;color:var(--ink-soft)}
+.reading .s{font-size:.85rem;color:var(--ink-soft)}
+.chart-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:1.25rem;display:grid;gap:.75rem;box-shadow:var(--shadow)}
+.tabs{display:flex;gap:.4rem;flex-wrap:wrap}
+.tabs button{font:inherit;font-weight:700;cursor:pointer;border:1px solid var(--line);background:transparent;color:var(--ink-soft);padding:.35rem .85rem;border-radius:999px;font-size:.85rem;min-height:38px}
+.tabs button[aria-pressed="true"]{background:var(--blue);border-color:var(--blue);color:#fff}
+.chart{width:100%;height:180px;display:block;background:linear-gradient(var(--line) 1px,transparent 1px) 0 0/100% 25%;border-bottom:1px solid var(--line)}
+.chart-range{font-family:var(--f-mono);font-size:.75rem;color:var(--ink-soft)}
+.table-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:18px;background:var(--surface);box-shadow:var(--shadow)}
+table{border-collapse:collapse;width:100%;min-width:26rem;font-size:.92rem}
+caption{text-align:left;padding:1rem 1rem .5rem;font-family:var(--f-display);font-weight:600;font-size:1.05rem}
+th,td{text-align:left;padding:.65rem 1rem;border-top:1px solid var(--line)}
+th{color:var(--ink-soft);font-weight:700}
+td code{font-family:var(--f-mono);color:var(--blue);white-space:nowrap}
+.td-up{color:var(--bad)}.td-down{color:var(--ok)}
+@media (max-width:860px){.readings{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section id="soy-usuario" class="band">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="kicker">Soy usuario</p>
+      <h2>Revisa cómo va tu filtro</h2>
+      <p class="lede">Escribe el código de tu filtro Nephant y mira sus lecturas en tiempo real, igual que en la app del celular.</p>
+    </div>
+    <form class="login" id="loginForm">
+      <label>Código de tu filtro<input id="code" autocomplete="off" placeholder="NEP-001" value="NEP-001" maxlength="12"></label>
+      <button type="submit">Ver mi filtro</button>
+      <p class="hint">Mientras conectamos el ESP32, esta sección muestra datos de demostración.</p>
+    </form>
+    <div class="panel" id="panel" hidden>
+      <div class="panel-head"><h3 id="panelTitle">Filtro NEP-001</h3><span class="badge" id="mode">Modo demostración</span></div>
+      <div class="verdict" aria-live="polite"><span class="light" id="light"></span><div><b id="verdictText">Agua apta</b><span id="updated">Esperando lectura…</span></div></div>
+      <div class="readings">
+        <div class="reading"><span class="k">pH</span><span class="v" id="r-ph">–</span><span class="s" id="s-ph"></span></div>
+        <div class="reading"><span class="k">TDS</span><span class="v" id="r-tds">–</span><span class="s" id="s-tds"></span></div>
+        <div class="reading"><span class="k">Dureza</span><span class="v" id="r-dur">–</span><span class="s" id="s-dur"></span></div>
+        <div class="reading"><span class="k">Temperatura</span><span class="v" id="r-temp">–</span><span class="s" id="s-temp"></span></div>
       </div>
       <div class="two">
-        <div class="goal">
-          <h3>Objetivo general</h3>
-          <p>Diseñar y construir un prototipo de filtro de agua de bajo costo que, con un Arduino y sensores de pH, TDS y dureza, mida la calidad del agua antes y después de filtrarla y muestre en una pantalla si es apta para consumo.</p>
-        </div>
-        <div>
-          <h3>Objetivos específicos</h3>
-          <ul class="checks" style="margin-top:1rem">
-            <li><span>Investigar qué valores de pH, TDS y dureza se consideran aceptables.</span></li>
-            <li><span>Comparar los tipos de filtración y elegir las capas del filtro.</span></li>
-            <li><span>Conectar y calibrar los sensores con el Arduino.</span></li>
-            <li><span>Modelar el prototipo en SketchUp y armarlo físicamente.</span></li>
-            <li><span>Comparar las mediciones del agua antes y después del filtro.</span></li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section id="como-funciona">
-    <div class="wrap">
-      <div class="sec-head">
-        <p class="eyebrow">Cómo funciona</p>
-        <h2>Cinco capas y dos puntos de medición</h2>
-        <p class="lede">El agua baja por gravedad a través del filtro. Se mide al entrar y al salir, y el Arduino compara los dos resultados.</p>
-      </div>
-      <div class="filter-wrap">
-        <div class="column" role="img" aria-label="Capas del filtro de arriba hacia abajo: grava, arena fina, carbón activado, resina de intercambio iónico y algodón">
-          <div class="cup">▼ vaso de entrada · medición 1</div>
-          <div class="layer l-grava">Grava <small>partículas grandes</small></div>
-          <div class="layer l-arena">Arena fina <small>turbidez</small></div>
-          <div class="layer l-carbon">Carbón activado <small>cloro, olor, sabor</small></div>
-          <div class="layer l-resina">Resina iónica <small>dureza</small></div>
-          <div class="layer l-algodon">Algodón <small>partículas finas</small></div>
-          <div class="cup">▼ vaso de salida · medición 2</div>
-        </div>
-        <div>
-          <ol class="steps">
-            <li><div><h3>Medir el agua sin filtrar</h3><p>Se vierte el agua en el vaso de entrada y se toman lecturas de pH, TDS, temperatura y dureza estimada.</p></div></li>
-            <li><div><h3>Filtrar por gravedad</h3><p>El agua atraviesa grava, arena, carbón activado, resina y algodón. Cada capa atrapa algo distinto.</p></div></li>
-            <li><div><h3>Medir el agua filtrada</h3><p>El agua cae en el vaso de salida y se vuelven a tomar las lecturas con los mismos sensores.</p></div></li>
-            <li><div><h3>Dar el resultado</h3><p>El Arduino compara ambas mediciones, las muestra en la pantalla y enciende un LED: verde si el agua es apta, amarillo si es regular y rojo si no es apta.</p></div></li>
-          </ol>
-          <div class="chips" aria-label="Tipos de filtración que usamos">
-            <span class="chip"><b>Mecánica</b> · grava, arena, algodón</span>
-            <span class="chip"><b>Adsorción</b> · carbón activado</span>
-            <span class="chip"><b>Intercambio iónico</b> · resina</span>
+        <div class="chart-card">
+          <div class="panel-head"><h3>Historial</h3>
+            <div class="tabs" role="group" aria-label="Elegir lectura">
+              <button type="button" data-k="ph" aria-pressed="true">pH</button>
+              <button type="button" data-k="tds" aria-pressed="false">TDS</button>
+              <button type="button" data-k="dur" aria-pressed="false">Dureza</button>
+              <button type="button" data-k="temp" aria-pressed="false">Temp.</button>
+            </div>
           </div>
+          <svg class="chart" id="chart" viewBox="0 0 400 180" preserveAspectRatio="none" role="img" aria-label="Gráfica de las últimas lecturas"></svg>
+          <span class="chart-range" id="range"></span>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <caption>Antes y después del filtro</caption>
+            <thead><tr><th>Lectura</th><th>Antes</th><th>Después</th><th>Cambio</th></tr></thead>
+            <tbody id="cmp"></tbody>
+          </table>
         </div>
       </div>
     </div>
-  </section>
+  </div>
+</section>
 
-  <section id="sensores" class="band">
-    <div class="wrap">
-      <div class="sec-head">
-        <p class="eyebrow">Sensores</p>
-        <h2>Lo que mide Nephant</h2>
-        <p class="lede">Cada 2 segundos el Arduino lee los sensores, convierte el voltaje en valores reales y los muestra en la pantalla y en la computadora.</p>
-      </div>
-      <div class="sensors">
-        <article class="sensor">
-          <span class="tag">pH · pin A0</span>
-          <h3>Acidez del agua</h3>
-          <p>Un electrodo de vidrio genera un voltaje pequeño que cambia con el pH. La escala va de 0 a 14 y el 7 es neutro.</p>
-          <div class="scale">
-            <div class="bar bar-ph"><span class="ok" aria-hidden="true"></span></div>
-            <div class="ticks"><span>0</span><span>ácida</span><span>7</span><span>básica</span><span>14</span></div>
-          </div>
-          <p class="range">Aceptable: 6.5 a 8.5</p>
-        </article>
-        <article class="sensor">
-          <span class="tag">TDS · pin A1</span>
-          <h3>Sólidos disueltos</h3>
-          <p>Dos electrodos miden qué tan bien conduce electricidad el agua. Más sales disueltas significa más conducción.</p>
-          <div class="scale">
-            <div class="seg seg-tds"><span class="c-ok"></span><span class="c-warn"></span><span class="c-bad"></span></div>
-            <div class="seg-labels"><span>0 · buena</span><span>600 · aceptable</span><span>1000+ mg/L</span></div>
-          </div>
-          <p class="range">Buena: menos de 600 mg/L · límite usual: 1000 mg/L</p>
-        </article>
-        <article class="sensor">
-          <span class="tag">Dureza · calculada</span>
-          <h3>Calcio y magnesio</h3>
-          <p>No hay un sensor de dureza barato para Arduino, así que la estimamos a partir del TDS y ajustamos el cálculo con tiras reactivas.</p>
-          <div class="scale">
-            <div class="seg seg-dur"><span class="c-ok"></span><span class="c-mid"></span><span class="c-warn"></span><span class="c-bad"></span></div>
-            <div class="seg-labels"><span>blanda</span><span>moderada</span><span>dura</span><span>muy dura</span></div>
-          </div>
-          <p class="range">mg/L de CaCO₃: 0–60 · 61–120 · 121–180 · más de 180</p>
-        </article>
-        <article class="sensor">
-          <span class="tag">DS18B20 · pin D2</span>
-          <h3>Temperatura</h3>
-          <p>Un chip digital dentro de una punta metálica sumergible mide la temperatura del agua en °C.</p>
-          <p>La usamos para corregir las lecturas de TDS y pH, porque la conducción del agua cambia con el calor.</p>
-        </article>
-      </div>
-      <p class="note">Los valores aceptables son aproximados y vienen de las guías de la OMS y de la norma mexicana NOM-127-SSA1.</p>
+<style>
+.parts{display:grid;grid-template-columns:1fr 1fr;gap:2.5rem}
+.list{list-style:none;padding:0;margin:1rem 0 0;display:grid}
+.list li{display:grid;gap:.15rem;padding:.85rem 0;border-top:1px solid var(--line)}
+.list li b{font-family:var(--f-display);font-weight:600}
+.list li span{color:var(--ink-soft);font-size:.92rem}
+#componentes .table-scroll{margin-top:2.75rem}
+@media (max-width:860px){.parts{grid-template-columns:1fr}}
+</style>
+<section id="componentes">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="kicker">Componentes</p>
+      <h2>Con qué está hecho</h2>
     </div>
-  </section>
-
-  <section id="componentes">
-    <div class="wrap">
-      <div class="sec-head">
-        <p class="eyebrow">Componentes</p>
-        <h2>Con qué está hecho</h2>
+    <div class="parts">
+      <div>
+        <h3>Electrónica</h3>
+        <ul class="list">
+          <li><b>ESP32 DevKit V1 (30 pines)</b><span>Lee los sensores, hace los cálculos, controla la pantalla y los LED y manda los datos por WiFi.</span></li>
+          <li><b>Sensor de pH PH-4502C con electrodo E-201</b><span>El más económico que sirve. Su salida llega a 5 V, así que pasa por un divisor de voltaje antes de entrar al ESP32.</span></li>
+          <li><b>Sensor TDS genérico (TDS Meter V1.0)</b><span>Sonda de dos electrodos; funciona a 3.3 V y se conecta directo al ESP32.</span></li>
+          <li><b>Sensor DS18B20 sumergible</b><span>Temperatura del agua en forma digital.</span></li>
+          <li><b>Pantalla LCD 16x2 con I2C</b><span>Muestra pH, TDS, dureza y si el agua es apta. Se alimenta del pin VIN (5 V).</span></li>
+          <li><b>LED verde, amarillo y rojo</b><span>Indican de un vistazo si el agua es buena, regular o mala.</span></li>
+          <li><b>Resistencias, protoboard y cables</b><span>220 Ω para los LED, 4.7 kΩ para el DS18B20 y 10 kΩ + 20 kΩ para el divisor del pH.</span></li>
+        </ul>
       </div>
-      <div class="parts">
-        <div>
-          <h3>Electrónica</h3>
-          <ul class="list">
-            <li><b>Arduino Uno</b><span>Lee los sensores, hace los cálculos y controla la pantalla y los LED.</span></li>
-            <li><b>Sensor de pH (PH-4502C)</b><span>Electrodo y tarjeta amplificadora con salida analógica.</span></li>
-            <li><b>Sensor TDS (Gravity)</b><span>Sonda de dos electrodos con salida analógica.</span></li>
-            <li><b>Sensor DS18B20 sumergible</b><span>Temperatura del agua en forma digital.</span></li>
-            <li><b>Pantalla LCD 16x2 con I2C</b><span>Muestra pH, TDS, dureza y si el agua es apta.</span></li>
-            <li><b>LED verde, amarillo y rojo</b><span>Indican de un vistazo si el agua es buena, regular o mala.</span></li>
-            <li><b>Resistencias, protoboard y cables</b><span>220 Ω para los LED, 4.7 kΩ para el DS18B20.</span></li>
-          </ul>
-        </div>
-        <div>
-          <h3>Filtro</h3>
-          <ul class="list">
-            <li><b>Botella o recipiente de 2 a 3 L</b><span>Cuerpo del filtro, en posición vertical.</span></li>
-            <li><b>Grava y arena fina</b><span>Detienen partículas grandes, pequeñas y turbidez.</span></li>
-            <li><b>Carbón activado</b><span>Quita cloro, olores y sabores.</span></li>
-            <li><b>Resina de intercambio iónico</b><span>Baja la dureza (calcio y magnesio).</span></li>
-            <li><b>Algodón o malla</b><span>Capa final que detiene partículas finas.</span></li>
-            <li><b>Dos vasos de medición</b><span>Uno para el agua antes de filtrar y otro para el agua filtrada.</span></li>
-          </ul>
-        </div>
-      </div>
-      <div class="table-scroll">
-        <table>
-          <caption>Conexiones al Arduino</caption>
-          <thead><tr><th>Componente</th><th>Señal</th><th>Pin del Arduino</th></tr></thead>
-          <tbody>
-            <tr><td>Sensor de pH</td><td>Analógica</td><td><code>A0</code></td></tr>
-            <tr><td>Sensor TDS</td><td>Analógica</td><td><code>A1</code></td></tr>
-            <tr><td>DS18B20</td><td>Digital 1-Wire</td><td><code>D2</code> + 4.7 kΩ a 5 V</td></tr>
-            <tr><td>Pantalla LCD</td><td>I2C (SDA / SCL)</td><td><code>A4</code> / <code>A5</code></td></tr>
-            <tr><td>LED verde · amarillo · rojo</td><td>Salida digital</td><td><code>D8</code> · <code>D9</code> · <code>D10</code></td></tr>
-            <tr><td>Computadora</td><td>Serial por USB</td><td>Monitor Serie</td></tr>
-          </tbody>
-        </table>
+      <div>
+        <h3>Filtro</h3>
+        <ul class="list">
+          <li><b>Botella o recipiente de 2 a 3 L</b><span>Cuerpo del filtro, en posición vertical.</span></li>
+          <li><b>Grava y arena fina</b><span>Detienen partículas grandes, pequeñas y turbidez.</span></li>
+          <li><b>Carbón activado</b><span>Quita cloro, olores y sabores.</span></li>
+          <li><b>Resina de intercambio iónico</b><span>Baja la dureza (calcio y magnesio).</span></li>
+          <li><b>Algodón o malla</b><span>Capa final que detiene partículas finas.</span></li>
+          <li><b>Dos vasos de medición</b><span>Uno para el agua antes de filtrar y otro para el agua filtrada.</span></li>
+          <li><b>Tiras reactivas de dureza</b><span>Sirven para ajustar la dureza que se calcula a partir del TDS.</span></li>
+        </ul>
       </div>
     </div>
-  </section>
-
-  <section id="equipo" class="band">
-    <div class="wrap">
-      <div class="sec-head">
-        <p class="eyebrow">Equipo</p>
-        <h2>Quiénes hacemos Nephant</h2>
-      </div>
-      <p class="lede" style="margin-bottom:1.5rem">Somos un equipo sin roles fijos: todos hacemos todo, desde la investigación hasta armar el filtro y programar el Arduino.</p>
-      <div class="team">
-        <div class="member"><div class="avatar">LB</div><b>Luna Bastida Sánchez</b></div>
-        <div class="member"><div class="avatar">AB</div><b>Ana Lucero Bernal Ángeles</b></div>
-        <div class="member"><div class="avatar">BR</div><b>Bryan Uriel Rufino Montes de Oca</b></div>
-        <div class="member"><div class="avatar">LL</div><b>Luis Alejandro León Aguilar</b></div>
-      </div>
-      <div class="school">
-        <span><b>Escuela:</b> Universidad Mexiquense del Bicentenario, UES Jiquipilco</span>
-        <span><b>Grupo:</b> 10ISC111</span>
-        <span><b>Profesora:</b> Mayra Reyes Aguilar</span>
-      </div>
+    <div class="table-scroll">
+      <table>
+        <caption>Conexiones al ESP32</caption>
+        <thead><tr><th>Componente</th><th>Señal</th><th>Pin del ESP32</th></tr></thead>
+        <tbody>
+          <tr><td>Sensor de pH</td><td>Analógica</td><td><code>GPIO 34</code> con divisor 10 kΩ / 20 kΩ</td></tr>
+          <tr><td>Sensor TDS</td><td>Analógica</td><td><code>GPIO 35</code></td></tr>
+          <tr><td>DS18B20</td><td>Digital 1-Wire</td><td><code>GPIO 4</code> + 4.7 kΩ a 3.3 V</td></tr>
+          <tr><td>Pantalla LCD</td><td>I2C (SDA / SCL)</td><td><code>GPIO 21</code> / <code>GPIO 22</code></td></tr>
+          <tr><td>LED verde · amarillo · rojo</td><td>Salida digital</td><td><code>GPIO 25</code> · <code>GPIO 26</code> · <code>GPIO 27</code></td></tr>
+          <tr><td>App y página</td><td>WiFi</td><td>Blynk, pines virtuales <code>V0</code>–<code>V6</code></td></tr>
+        </tbody>
+      </table>
     </div>
-  </section>
+  </div>
+</section>
+
+<style>
+.team{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:1rem}
+.member{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:1.5rem 1.25rem;display:grid;justify-items:center;gap:.6rem;text-align:center;box-shadow:var(--shadow)}
+.avatar{width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,var(--blue),var(--sky));display:grid;place-items:center;font-family:var(--f-display);font-weight:700;color:#fff;font-size:1.5rem}
+.school{display:flex;flex-wrap:wrap;gap:.5rem 2rem;margin-top:1.75rem;font-size:.92rem;color:var(--ink-soft)}
+.school b{color:var(--ink)}
+</style>
+<section id="equipo" class="band">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="kicker">Equipo</p>
+      <h2>Quiénes hacemos Nephant</h2>
+      <p class="lede">Somos un equipo sin roles fijos: todos hacemos todo, desde la investigación hasta armar el filtro y programar el ESP32.</p>
+    </div>
+    <div class="team">
+      <div class="member"><div class="avatar">LB</div><b>Luna Bastida Sánchez</b></div>
+      <div class="member"><div class="avatar">AB</div><b>Ana Lucero Bernal Ángeles</b></div>
+      <div class="member"><div class="avatar">BR</div><b>Bryan Uriel Rufino Montes de Oca</b></div>
+      <div class="member"><div class="avatar">LL</div><b>Luis Alejandro León Aguilar</b></div>
+    </div>
+    <div class="school">
+      <span><b>Escuela:</b> Universidad Mexiquense del Bicentenario, UES Jiquipilco</span>
+      <span><b>Grupo:</b> 10ISC111</span>
+      <span><b>Profesora:</b> Mayra Reyes Aguilar</span>
+    </div>
+  </div>
+</section>
 </main>
 
+<style>
+footer{background:var(--navy);color:#d6e8f6}
+footer .wrap{padding-block:3rem;display:grid;grid-template-columns:1fr 1fr;gap:2rem;align-items:start}
+footer h3{color:#fff;margin-bottom:.5rem}
+footer p,footer li{font-size:.92rem;color:#b8d2e8}
+footer ul{margin:0;padding-left:1.1rem}
+.foot-brand{display:flex;align-items:flex-start;gap:.9rem}
+.foot-brand img{width:56px;height:56px;background:#eaf5fb;border-radius:50%;padding:4px;flex:none}
+.ka{font-family:var(--f-mono);font-size:.62rem!important;color:#163a63!important;letter-spacing:.25em;margin-top:.7rem!important;cursor:default;user-select:none;transition:color .3s}
+.ka:hover{color:var(--sky)!important}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0f2d52;color:#fff;padding:.75rem 1.3rem;border-radius:999px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.3);z-index:60;white-space:nowrap}
+@media (max-width:760px){footer .wrap{grid-template-columns:1fr}}
+</style>
 <footer>
   <div class="wrap">
     <div class="foot-brand">
@@ -250,18 +737,200 @@ Dur 95   &gt;APTA</div>
       <div>
         <h3>Nephant</h3>
         <p>Transparencia en cada gota.</p>
-        <p>Prototipo escolar de filtro de agua con Arduino · UMB UES Jiquipilco · 2026.</p>
+        <p>Prototipo escolar de filtro de agua con ESP32 · UMB UES Jiquipilco · 2026.</p>
+        <p class="ka" id="ka" aria-hidden="true">K&amp;A</p>
       </div>
     </div>
     <div>
       <h3>Lo que sigue</h3>
       <ul>
         <li>Agregar una lámpara UV para eliminar bacterias.</li>
-        <li>Agregar un módulo Bluetooth para ver los datos en el celular.</li>
+        <li>Conectar la sección Soy usuario con el ESP32 en vivo.</li>
+        <li>Agregar una electroválvula para separar el agua de la casa y la del jardín.</li>
       </ul>
     </div>
   </div>
 </footer>
 
+<script>
+{
+  const $ = id => document.getElementById(id);
+  function toast(msg) {
+    const t = document.createElement('div');
+    t.className = 'toast'; t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 3000);
+  }
+
+  /* ---------- Simulación ---------- */
+  const plants = [705, 780, 855, 930].map(x =>
+    '<path d="M' + (x - 16) + ' 168 H' + (x + 16) + ' L' + (x + 12) + ' 192 H' + (x - 12) + ' Z" fill="#c0703f"/>' +
+    '<line x1="' + x + '" y1="168" x2="' + x + '" y2="128" stroke="#3d7a4a" stroke-width="3"/>' +
+    '<ellipse class="leaf" cx="' + (x - 11) + '" cy="142" rx="12" ry="6" transform="rotate(-30 ' + (x - 11) + ' 142)"/>' +
+    '<ellipse class="leaf" cx="' + (x + 11) + '" cy="134" rx="12" ry="6" transform="rotate(30 ' + (x + 11) + ' 134)"/>' +
+    '<ellipse class="leaf" cx="' + x + '" cy="124" rx="6" ry="10"/>'
+  ).join('');
+  $('plants').innerHTML = plants;
+
+  const SC = {
+    acida: { color: '#f08a24', ph: 5.8, tds: 210, dur: 80, temp: 20.5, dest: 'garden', lvl: 1, short: 'RIEGO',
+      title: 'Jardín · riego', why: 'El pH está por debajo de 6.5, así que no se manda a la casa. Sirve para regar plantas que prefieren suelo ácido, como helechos, azaleas y hortensias.' },
+    neutra: { color: '#4fb6e3', ph: 7.2, tds: 180, dur: 95, temp: 21.0, dest: 'house', lvl: 0, short: 'CASA',
+      title: 'Casa · agua apta', why: 'Todos los valores están en rango. Se manda a la casa: regadera, lavabo y cocina.' },
+    alcalina: { color: '#7b6cf0', ph: 8.3, tds: 240, dur: 150, temp: 21.4, dest: 'house', lvl: 0, short: 'CASA',
+      title: 'Casa · ligeramente alcalina', why: 'El pH es alto pero sigue dentro de la norma (6.5 a 8.5), así que se manda a la casa. Es agua dura, por eso la resina del filtro ayuda a bajarla.' },
+    contaminada: { color: '#a08a55', ph: 6.9, tds: 1250, dur: 320, temp: 22.0, dest: 'rec', lvl: 2, short: 'RECIRC',
+      title: 'Recirculación · no apta', why: 'El TDS pasa de 1000 mg/L. La válvula la regresa al filtro para limpiarla otra vez antes de usarla.' }
+  };
+  const scene = $('scene');
+  const angle = { garden: -90, house: 0, rec: 90 };
+  const ledCls = ['ok', 'warn', 'bad'];
+  const ledFill = ['#3fdc8f', '#e8b440', '#ef6f64'];
+  let timers = [], raf = 0;
+  const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+  const on = (el, v) => el.classList.toggle('on', v);
+  const setLvl = v => scene.style.setProperty('--lvl', v);
+  function steps(i) {
+    [...$('simSteps').children].forEach((li, n) => { li.className = n < i ? 'done' : n === i ? 'active' : ''; });
+  }
+  function count(s, ms) {
+    const t0 = performance.now();
+    cancelAnimationFrame(raf);
+    const f = now => {
+      const p = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - p, 3);
+      const ph = (s.ph * e).toFixed(1), tds = Math.round(s.tds * e), dur = Math.round(s.dur * e), tp = (s.temp * e).toFixed(1);
+      $('sPh').textContent = ph; $('sTds').textContent = tds; $('sDur').textContent = dur; $('sTemp').textContent = tp;
+      $('lcdA').textContent = 'pH ' + ph + '  TDS ' + tds;
+      $('lcdB').textContent = 'Dur ' + dur + (p === 1 ? '  >' + s.short : '');
+      if (p < 1) raf = requestAnimationFrame(f);
+    };
+    raf = requestAnimationFrame(f);
+  }
+  function run(k) {
+    const s = SC[k];
+    timers.forEach(clearTimeout); timers = []; cancelAnimationFrame(raf);
+    document.querySelectorAll('.scen button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.s === k)));
+    scene.querySelectorAll('.flow').forEach(f => on(f, false));
+    on($('garden'), false); on($('house'), false);
+    scene.classList.remove('measuring');
+    scene.style.setProperty('--w', s.color);
+    setLvl(.12);
+    $('stLed').setAttribute('fill', '#58708a');
+    $('valveArrow').style.transform = 'rotate(0deg)';
+    ['sPh', 'sTds', 'sDur', 'sTemp'].forEach(id => $(id).textContent = '–');
+    $('lcdA').textContent = 'Llegando agua...'; $('lcdB').textContent = '';
+    $('dLed').className = ''; $('dText').textContent = 'Esperando lectura…';
+    $('dWhy').textContent = 'El agua está entrando al contenedor.';
+    steps(0);
+    later(() => { on($('fIn'), true); setLvl(.85); }, 60);
+    later(() => {
+      on($('fIn'), false); scene.classList.add('measuring'); steps(1);
+      $('dWhy').textContent = 'Los sensores están leyendo el agua.';
+      count(s, 1300);
+    }, 1800);
+    later(() => {
+      scene.classList.remove('measuring'); steps(2);
+      $('valveArrow').style.transform = 'rotate(' + angle[s.dest] + 'deg)';
+      $('stLed').setAttribute('fill', ledFill[s.lvl]);
+      $('dLed').className = ledCls[s.lvl]; $('dText').textContent = s.title; $('dWhy').textContent = s.why;
+    }, 3300);
+    later(() => {
+      steps(3); on($('fOut'), true);
+      if (s.dest === 'garden') { on($('fGarden'), true); on($('garden'), true); setLvl(.4); }
+      if (s.dest === 'house') { on($('fHouse'), true); scene.querySelectorAll('.fH').forEach(f => on(f, true)); on($('house'), true); setLvl(.4); }
+      if (s.dest === 'rec') { on($('fRec'), true); on($('fIn'), true); setLvl(.6); }
+    }, 4000);
+  }
+  document.querySelectorAll('.scen button').forEach(b => b.addEventListener('click', () => run(b.dataset.s)));
+  let started = false;
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver(es => { if (!started && es.some(e => e.isIntersecting)) { started = true; run('neutra'); io.disconnect(); } }, { threshold: .3 });
+    io.observe(scene);
+  } else run('neutra');
+
+  /* ---------- Soy usuario ---------- */
+  // Cuando tengan el ESP32: pongan aquí el Auth Token de Blynk.
+  // Pines virtuales: V0 pH, V1 TDS, V2 dureza, V3 temperatura, V4 pH antes, V5 TDS antes, V6 dureza antes.
+  const BLYNK_TOKEN = "";
+  const N = 40;
+  const hist = { ph: [], tds: [], dur: [], temp: [] };
+  const unit = { ph: '', tds: ' ppm', dur: ' mg/L', temp: ' °C' };
+  const fmt = { ph: v => v.toFixed(1), tds: v => String(Math.round(v)), dur: v => String(Math.round(v)), temp: v => v.toFixed(1) };
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  let key = 'ph', timer = null;
+  let before = { ph: 7.9, tds: 420, dur: 210 };
+  const d = { ph: 7.2, tds: 180, temp: 21.5 };
+  function demo() {
+    d.ph = clamp(d.ph + (Math.random() - .5) * .12, 6.8, 7.8);
+    d.tds = clamp(d.tds + (Math.random() - .5) * 10, 140, 240);
+    d.temp = clamp(d.temp + (Math.random() - .5) * .2, 19, 24);
+    return { ph: d.ph, tds: d.tds, dur: d.tds * .5, temp: d.temp };
+  }
+  async function live() {
+    const r = await fetch('https://blynk.cloud/external/api/get?token=' + encodeURIComponent(BLYNK_TOKEN) + '&V0&V1&V2&V3&V4&V5&V6');
+    const j = await r.json();
+    before = { ph: +j.V4, tds: +j.V5, dur: +j.V6 };
+    return { ph: +j.V0, tds: +j.V1, dur: +j.V2, temp: +j.V3 };
+  }
+  const rPh = v => v >= 6.5 && v <= 8.5 ? 0 : (v >= 6 && v <= 9 ? 1 : 2);
+  const rTds = v => v < 600 ? 0 : (v < 1000 ? 1 : 2);
+  const rDur = v => v > 180 ? 1 : 0;
+  const durLabel = v => v <= 60 ? 'Blanda' : v <= 120 ? 'Moderada' : v <= 180 ? 'Dura' : 'Muy dura';
+  function set(k, v, note) {
+    const el = $('r-' + k);
+    el.textContent = fmt[k](v);
+    if (unit[k]) { const sm = document.createElement('small'); sm.textContent = unit[k]; el.appendChild(sm); }
+    $('s-' + k).textContent = note;
+  }
+  function render(x) {
+    set('ph', x.ph, x.ph < 6.5 ? 'Ácida' : x.ph > 8.5 ? 'Básica' : 'En rango (6.5–8.5)');
+    set('tds', x.tds, x.tds < 600 ? 'Buena' : x.tds < 1000 ? 'Aceptable' : 'Muy alta');
+    set('dur', x.dur, durLabel(x.dur));
+    set('temp', x.temp, 'Corrige pH y TDS');
+    const lvl = Math.max(rPh(x.ph), rTds(x.tds), rDur(x.dur));
+    $('light').className = 'light' + (lvl === 1 ? ' warn' : lvl === 2 ? ' bad' : '');
+    $('verdictText').textContent = ['Agua apta', 'Agua regular', 'Agua no apta'][lvl];
+    $('updated').textContent = 'Última lectura: ' + new Date().toLocaleTimeString('es-MX');
+    $('cmp').innerHTML = [['pH', 'ph'], ['TDS', 'tds'], ['Dureza', 'dur']].map(([n, k]) => {
+      const diff = x[k] - before[k];
+      return '<tr><td>' + n + '</td><td>' + fmt[k](before[k]) + unit[k] + '</td><td>' + fmt[k](x[k]) + unit[k] + '</td><td class="' + (diff < 0 ? 'td-down' : 'td-up') + '">' + (diff < 0 ? '▼ ' : '▲ ') + fmt[k](Math.abs(diff)) + '</td></tr>';
+    }).join('');
+    draw();
+  }
+  function draw() {
+    const a = hist[key], svg = $('chart');
+    if (a.length < 2) { svg.innerHTML = ''; return; }
+    const lo = Math.min(...a), hi = Math.max(...a), pad = (hi - lo) * .25 || 1, L = lo - pad, H = hi + pad;
+    const pts = a.map((v, i) => (i / (N - 1) * 400).toFixed(1) + ',' + (180 - (v - L) / (H - L) * 180).toFixed(1)).join(' ');
+    svg.innerHTML = '<polyline points="' + pts + '" fill="none" style="stroke:var(--blue)" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>';
+    $('range').textContent = 'mín ' + fmt[key](lo) + unit[key] + ' · máx ' + fmt[key](hi) + unit[key] + ' · una lectura cada 2 s';
+  }
+  async function tick() {
+    let x;
+    if (BLYNK_TOKEN) {
+      try { x = await live(); $('mode').textContent = 'En vivo'; $('mode').classList.add('live'); }
+      catch (e) { x = demo(); $('mode').textContent = 'Sin conexión · demostración'; $('mode').classList.remove('live'); }
+    } else x = demo();
+    for (const k in hist) { hist[k].push(x[k]); if (hist[k].length > N) hist[k].shift(); }
+    render(x);
+  }
+  for (let i = 0; i < 20; i++) { const x = demo(); for (const k in hist) hist[k].push(x[k]); }
+  $('loginForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const code = $('code').value.trim().toUpperCase();
+    if (code === 'K&A') { toast('💧 Nephant, hecho con cariño por K&A'); return; }
+    $('panelTitle').textContent = 'Filtro ' + (code || 'NEP-001');
+    $('panel').hidden = false;
+    clearInterval(timer); tick(); timer = setInterval(tick, 2000);
+  });
+  document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+    key = b.dataset.k;
+    document.querySelectorAll('.tabs button').forEach(o => o.setAttribute('aria-pressed', String(o === b)));
+    draw();
+  }));
+  let kaClicks = 0;
+  $('ka').addEventListener('click', () => { if (++kaClicks === 3) { kaClicks = 0; toast('K&A estuvo aquí 🐘💧'); } });
+}
+</script>
 </body>
 </html>
