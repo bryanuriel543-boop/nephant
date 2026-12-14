@@ -191,7 +191,7 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(-
 .xtitle{text-align:center;display:grid;gap:.7rem;justify-items:center}
 .xtitle h2{font-size:clamp(3rem,8vw,6.4rem);letter-spacing:-.055em}
 .xtitle p{font:500 clamp(1.05rem,1.8vw,1.35rem) var(--grot);letter-spacing:-.01em}
-.xstage{position:relative;height:360vh;margin-top:clamp(1rem,3vw,2rem)}
+.xstage{position:relative;height:520vh;margin-top:clamp(1rem,3vw,2rem)}
 .xsticky{position:sticky;top:68px;height:calc(100svh - 68px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6rem}
 .stack{position:relative;width:100%;--iw:300px}
 .xhint{font-size:.85rem;color:var(--soft);display:flex;align-items:center;gap:.5rem;transition:opacity .4s}
@@ -640,13 +640,12 @@ footer ul{margin:0;padding-left:1.1rem;display:grid;gap:.4rem}
     const H = xsticky.clientHeight - 70, W = stack.clientWidth;
     const k = mob ? .38 : .38;
     const iwE = Math.min(H / (7 * k + .684), mob ? W * .5 : 440);
-    const iwA = Math.min(H / 1.82 * .85, mob ? W * .62 : 420);
-    const iw = iwA + (iwE - iwA) * p;
+    const iw = iwE * (1.12 - .12 * p);
     const gap = (.162 + (k - .162) * p) * iw;
     stack.style.setProperty('--iw', iw.toFixed(1) + 'px');
     stack.style.height = (7 * gap + iw * .684).toFixed(1) + 'px';
     rows.forEach((r, i) => { r.style.transform = 'translateY(' + (i * gap).toFixed(1) + 'px)'; });
-    cos.forEach((c, i) => { c.style.opacity = clamp((p - .7 - i * .025) / .15, 0, 1).toFixed(2); });
+    cos.forEach((c, i) => { c.style.opacity = clamp((p - .45 - i * .06) / .12, 0, 1).toFixed(2); });
     xhint.style.opacity = p > .05 ? 0 : 1;
   }
 
@@ -686,7 +685,7 @@ footer ul{margin:0;padding-left:1.1rem;display:grid;gap:.4rem}
     // explosión
     const xr = xstage.getBoundingClientRect();
     const raw = clamp((68 - xr.top) / Math.max(1, xr.height - xsticky.clientHeight), 0, 1);
-    explode(RM ? 1 : ease(clamp((raw - .06) / .7, 0, 1)));
+    explode(RM ? 1 : (t => t * t * (3 - 2 * t))(clamp((raw - .08) / .8, 0, 1)));
     let cur = '';
     document.querySelectorAll('main section[id]').forEach(sec => { if (sec.getBoundingClientRect().top < vh * .4) cur = sec.id; });
     document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + cur));
