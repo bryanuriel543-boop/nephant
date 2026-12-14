@@ -466,11 +466,11 @@ td code{font-family:var(--mono);white-space:nowrap}
 </style>
 <section id="soy-usuario" class="dark">
   <div class="wrap">
-    <div class="head"><p class="tag rv"><b>Soy usuario</b></p><h2 class="rv">Revisa cómo va <em>tu</em> filtro.</h2><p class="lede rv">Escribe el código de tu filtro Nephant y mira sus lecturas en tiempo real, igual que en la app del celular.</p></div>
+    <div class="head"><p class="tag rv"><b>Soy usuario</b></p><h2 class="rv">Revisa cómo va <em>tu</em> filtro.</h2><p class="lede rv">Escribe el código de tu filtro Nephant y mira sus lecturas, su historial y el resultado del agua.</p></div>
     <form class="login rv" id="loginForm">
       <label>Código de tu filtro<input id="code" autocomplete="off" placeholder="NEP-001" value="NEP-001" maxlength="12"></label>
       <button class="pill light" type="submit">Ver mi filtro</button>
-      <p class="hint">Mientras conectamos el ESP32, esta sección muestra datos de demostración.</p>
+      <p class="hint">Las lecturas llegan del ESP32 a través de ThingSpeak y se actualizan cada 20 segundos. Mientras el filtro no esté conectado, se muestran datos de demostración.</p>
     </form>
     <div class="panel" id="panel" hidden>
       <div class="phead"><h3 id="panelTitle">Filtro NEP-001</h3><span class="badge" id="mode">Modo demostración</span></div>
@@ -489,7 +489,7 @@ td code{font-family:var(--mono);white-space:nowrap}
           <svg class="chart" id="chart" role="img" aria-label="Gráfica de las últimas lecturas"></svg>
           <span class="chart-range" id="range"></span>
         </div>
-        <div class="tscroll"><table><caption>Antes y después del filtro</caption><thead><tr><th>Lectura</th><th>Antes</th><th>Después</th><th>Cambio</th></tr></thead><tbody id="cmp"></tbody></table></div>
+        <div class="tscroll"><table><caption>Últimas lecturas</caption><thead><tr><th>Hora</th><th>pH</th><th>TDS (ppm)</th><th>Dureza (mg/L)</th><th>°C</th></tr></thead><tbody id="cmp"></tbody></table></div>
       </div>
     </div>
   </div>
@@ -533,7 +533,7 @@ td code{font-family:var(--mono);white-space:nowrap}
           <tr><td>DS18B20</td><td>Digital 1-Wire</td><td><code>GPIO 4</code> + 4.7 kΩ a 3.3 V</td></tr>
           <tr><td>Pantalla LCD</td><td>I2C (SDA / SCL)</td><td><code>GPIO 21</code> / <code>GPIO 22</code></td></tr>
           <tr><td>LED verde · amarillo · rojo</td><td>Salida digital</td><td><code>GPIO 25</code> · <code>GPIO 26</code> · <code>GPIO 27</code></td></tr>
-          <tr><td>App y página</td><td>WiFi</td><td>Blynk, pines virtuales <code>V0</code>–<code>V6</code></td></tr>
+          <tr><td>ThingSpeak y página</td><td>WiFi</td><td>Campos 1 a 5, cada 20 s</td></tr>
         </tbody>
       </table>
     </div>
@@ -833,27 +833,37 @@ gl_FragColor=vec4(col,clamp(a,0.,1.));}`;
   ioSim.observe(scene);
 
   /* ---------- Soy usuario ---------- */
-  // Cuando tengan el ESP32: pongan aquí el Auth Token de Blynk.
-  // Pines virtuales: V0 pH, V1 TDS, V2 dureza, V3 temperatura, V4 pH antes, V5 TDS antes, V6 dureza antes.
-  const BLYNK_TOKEN = "";
+  // Lecturas en vivo desde ThingSpeak. Pongan aquí el Channel ID de su canal.
+  // Campos: 1 pH, 2 TDS, 3 dureza, 4 temperatura, 5 resultado (0 apta, 1 regular, 2 no apta).
+  // Si el canal es privado, pongan la Read API Key en LLAVE_LECTURA.
+  const THINGSPEAK_CANAL = "TU_CHANNEL_ID";
+  const LLAVE_LECTURA = "";
+  const EN_VIVO = /^\d+$/.test(THINGSPEAK_CANAL);
   const N = 40;
-  const hist = { ph: [], tds: [], dur: [], temp: [] };
+  let hist = { ph: [], tds: [], dur: [], temp: [] };
+  let filas = [];
   const unit = { ph: '', tds: ' ppm', dur: ' mg/L', temp: ' °C' };
   const fmt = { ph: v => v.toFixed(1), tds: v => String(Math.round(v)), dur: v => String(Math.round(v)), temp: v => v.toFixed(1) };
   let key = 'ph', timer = null;
-  let before = { ph: 7.9, tds: 420, dur: 210 };
+  const hora = dt => dt.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   const d = { ph: 7.2, tds: 180, temp: 21.5 };
   function demo() {
     d.ph = clamp(d.ph + (Math.random() - .5) * .12, 6.8, 7.8);
     d.tds = clamp(d.tds + (Math.random() - .5) * 10, 140, 240);
     d.temp = clamp(d.temp + (Math.random() - .5) * .2, 19, 24);
-    return { ph: d.ph, tds: d.tds, dur: d.tds * .5, temp: d.temp };
+    return { ph: d.ph, tds: d.tds, dur: d.tds * .5, temp: d.temp, nivel: null, t: new Date() };
   }
   async function live() {
-    const r = await fetch('https://blynk.cloud/external/api/get?token=' + encodeURIComponent(BLYNK_TOKEN) + '&V0&V1&V2&V3&V4&V5&V6');
+    const url = 'https://api.thingspeak.com/channels/' + encodeURIComponent(THINGSPEAK_CANAL) + '/feeds.json?results=' + N + (LLAVE_LECTURA ? '&api_key=' + encodeURIComponent(LLAVE_LECTURA) : '');
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
     const j = await r.json();
-    before = { ph: +j.V4, tds: +j.V5, dur: +j.V6 };
-    return { ph: +j.V0, tds: +j.V1, dur: +j.V2, temp: +j.V3 };
+    const lect = (j.feeds || []).map(f => ({ ph: parseFloat(f.field1), tds: parseFloat(f.field2), dur: parseFloat(f.field3), temp: parseFloat(f.field4), nivel: f.field5 == null || f.field5 === '' ? null : parseInt(f.field5, 10), t: new Date(f.created_at) }))
+      .filter(x => [x.ph, x.tds, x.dur, x.temp].every(Number.isFinite));
+    if (!lect.length) throw new Error('Canal sin datos');
+    hist = { ph: lect.map(x => x.ph), tds: lect.map(x => x.tds), dur: lect.map(x => x.dur), temp: lect.map(x => x.temp) };
+    filas = lect.slice(-6).reverse();
+    return lect[lect.length - 1];
   }
   const rPh = v => v >= 6.5 && v <= 8.5 ? 0 : (v >= 6 && v <= 9 ? 1 : 2);
   const rTds = v => v < 600 ? 0 : (v < 1000 ? 1 : 2);
@@ -870,23 +880,20 @@ gl_FragColor=vec4(col,clamp(a,0.,1.));}`;
     set('tds', x.tds, x.tds < 600 ? 'Buena' : x.tds < 1000 ? 'Aceptable' : 'Muy alta');
     set('dur', x.dur, durLabel(x.dur));
     set('temp', x.temp, 'Corrige pH y TDS');
-    const lvl = Math.max(rPh(x.ph), rTds(x.tds), rDur(x.dur));
+    const lvl = x.nivel === 0 || x.nivel === 1 || x.nivel === 2 ? x.nivel : Math.max(rPh(x.ph), rTds(x.tds), rDur(x.dur));
     $('light').className = 'vlight' + (lvl === 1 ? ' warn' : lvl === 2 ? ' bad' : '');
     $('verdictText').textContent = ['Agua apta', 'Agua regular', 'Agua no apta'][lvl];
-    $('updated').textContent = 'Última lectura: ' + new Date().toLocaleTimeString('es-MX');
-    $('cmp').innerHTML = [['pH', 'ph'], ['TDS', 'tds'], ['Dureza', 'dur']].map(([nm, k]) => {
-      const diff = x[k] - before[k];
-      return '<tr><td>' + nm + '</td><td>' + fmt[k](before[k]) + unit[k] + '</td><td>' + fmt[k](x[k]) + unit[k] + '</td><td class="' + (diff < 0 ? 'td-down' : 'td-up') + '">' + (diff < 0 ? '▼ ' : '▲ ') + fmt[k](Math.abs(diff)) + '</td></tr>';
-    }).join('');
+    $('updated').textContent = 'Última lectura: ' + hora(x.t);
+    $('cmp').innerHTML = filas.map(f => '<tr><td>' + hora(f.t) + '</td><td>' + fmt.ph(f.ph) + '</td><td>' + fmt.tds(f.tds) + '</td><td>' + fmt.dur(f.dur) + '</td><td>' + fmt.temp(f.temp) + '</td></tr>').join('');
     draw();
   }
   function draw() {
     const a = hist[key], svg = $('chart');
     const W = svg.clientWidth || 400, H = 180;
     svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
-    if (a.length < 2) { svg.innerHTML = ''; return; }
+    if (a.length < 2) { svg.innerHTML = ''; $('range').textContent = 'Todavía no hay suficientes lecturas'; return; }
     const lo = Math.min(...a), hi = Math.max(...a), pad = (hi - lo) * .25 || 1, A = lo - pad, B = hi + pad;
-    const pts = a.map((v, i) => [(i / (N - 1) * W), (H - (v - A) / (B - A) * H)]);
+    const pts = a.map((v, i) => [(i / (a.length - 1) * W), (H - (v - A) / (B - A) * H)]);
     const line = pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
     const last = pts[pts.length - 1];
     const grid = [.25, .5, .75].map(f => '<line x1="0" x2="' + W + '" y1="' + H * f + '" y2="' + H * f + '" stroke="rgba(234,241,248,.08)"/>').join('');
@@ -894,25 +901,28 @@ gl_FragColor=vec4(col,clamp(a,0.,1.));}`;
       '<polygon points="0,' + H + ' ' + line + ' ' + last[0].toFixed(1) + ',' + H + '" fill="url(#cg)"/>' +
       '<polyline points="' + line + '" fill="none" stroke="#7fb6ee" stroke-width="2.2" stroke-linejoin="round"/>' +
       '<circle cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="5" fill="#7fb6ee"/>';
-    $('range').textContent = 'mín ' + fmt[key](lo) + unit[key] + ' · máx ' + fmt[key](hi) + unit[key] + ' · una lectura cada 2 s';
+    $('range').textContent = 'mín ' + fmt[key](lo) + unit[key] + ' · máx ' + fmt[key](hi) + unit[key] + ' · últimas ' + a.length + ' lecturas';
   }
   const roC = new ResizeObserver(draw); roC.observe($('chart'));
+  function pushDemo(x) {
+    for (const k in hist) { hist[k].push(x[k]); if (hist[k].length > N) hist[k].shift(); }
+    filas.unshift(x); filas = filas.slice(0, 6);
+  }
   async function tick() {
     let x;
-    if (BLYNK_TOKEN) {
-      try { x = await live(); $('mode').textContent = 'En vivo'; $('mode').classList.add('live'); }
-      catch (e) { x = demo(); $('mode').textContent = 'Sin conexión · demostración'; $('mode').classList.remove('live'); }
-    } else x = demo();
-    for (const k in hist) { hist[k].push(x[k]); if (hist[k].length > N) hist[k].shift(); }
+    if (EN_VIVO) {
+      try { x = await live(); $('mode').textContent = 'En vivo · ThingSpeak'; $('mode').classList.add('live'); }
+      catch (e) { x = demo(); pushDemo(x); $('mode').textContent = 'Sin conexión · demostración'; $('mode').classList.remove('live'); }
+    } else { x = demo(); pushDemo(x); }
     render(x);
   }
-  for (let i = 0; i < 20; i++) { const x = demo(); for (const k in hist) hist[k].push(x[k]); }
+  for (let i = 0; i < 20; i++) pushDemo(demo());
   $('loginForm').addEventListener('submit', e => {
     e.preventDefault();
     const code = $('code').value.trim().toUpperCase();
     $('panelTitle').textContent = 'Filtro ' + (code || 'NEP-001');
     $('panel').hidden = false;
-    clearInterval(timer); tick(); timer = setInterval(tick, 2000);
+    clearInterval(timer); tick(); timer = setInterval(tick, EN_VIVO ? 20000 : 2000);
   });
   document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
     key = b.dataset.k;
