@@ -191,14 +191,16 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(-
 .xtitle{text-align:center;display:grid;gap:.7rem;justify-items:center}
 .xtitle h2{font-size:clamp(3rem,8vw,6.4rem);letter-spacing:-.055em}
 .xtitle p{font:500 clamp(1.05rem,1.8vw,1.35rem) var(--grot);letter-spacing:-.01em}
-.xstage{position:relative;height:520vh;margin-top:clamp(1rem,3vw,2rem)}
+.xstage{position:relative;height:680vh;margin-top:clamp(1rem,3vw,2rem)}
 .xsticky{position:sticky;top:68px;height:calc(100svh - 68px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6rem}
 .stack{position:relative;width:100%;--iw:300px}
 .xhint{font-size:.85rem;color:var(--soft);display:flex;align-items:center;gap:.5rem;transition:opacity .4s}
 .xhint::before{content:"";width:14px;height:22px;border:1.5px solid currentColor;border-radius:8px;opacity:.7}
 .row{position:absolute;top:0;left:0;right:0;display:grid;grid-template-columns:minmax(0,1fr) var(--iw) minmax(0,1fr);align-items:center;will-change:transform}
 .row img{width:var(--iw);height:auto;display:block;grid-column:2;grid-row:1;filter:drop-shadow(0 24px 22px rgba(20,50,90,.18))}
-.co{grid-row:1;display:flex;align-items:center;gap:.8rem;transition:opacity .5s}
+.co{grid-row:1;display:flex;align-items:center;gap:.8rem;will-change:transform,opacity}
+.co.now .t b{color:var(--agua)}
+.co.now .ln{opacity:1;background:var(--agua)}.co.now .ln::after{background:var(--agua)}
 .co .t{display:grid;gap:.1rem;flex:none;max-width:15rem}
 .co .t small{font:500 .72rem var(--mono);color:var(--soft)}
 .co .t b{font:700 1.05rem/1.2 var(--grot);letter-spacing:-.02em}
@@ -215,7 +217,7 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(-
 .types{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:center;margin-top:1.5rem}
 .type{border:1px solid var(--line);border-radius:999px;padding:.4rem .95rem;font-size:.85rem;color:var(--soft);background:var(--marfil2)}.type b{color:var(--ink)}
 @media (max-width:900px){.steps4{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:700px){.co .t{flex:0 1 auto;max-width:none}.co .t span{display:none}.row{grid-template-columns:var(--iw) minmax(0,1fr);gap:.4rem}.row img{grid-column:1}.co.l,.co.r{grid-column:2;justify-content:flex-start;text-align:left}.co .ln{order:-1;flex:0 0 14px;min-width:14px}.co.l .ln::after{right:auto;left:-3px}.co .t b{font-size:.92rem}.co .t span{font-size:.76rem}.steps4{grid-template-columns:1fr}}
+@media (max-width:700px){.co .t{flex:0 1 auto;max-width:none}.co .t span{display:none}.co.now .t span{display:block}.row{grid-template-columns:var(--iw) minmax(0,1fr);gap:.4rem}.row img{grid-column:1}.co.l,.co.r{grid-column:2;justify-content:flex-start;text-align:left}.co .ln{order:-1;flex:0 0 14px;min-width:14px}.co.l .ln::after{right:auto;left:-3px}.co .t b{font-size:.92rem}.co .t span{font-size:.76rem}.steps4{grid-template-columns:1fr}}
 </style>
 <section id="dentro">
   <div class="wrap">
@@ -638,15 +640,28 @@ footer ul{margin:0;padding-left:1.1rem;display:grid;gap:.4rem}
   function explode(p) {
     const mob = innerWidth <= 700;
     const H = xsticky.clientHeight - 70, W = stack.clientWidth;
-    const k = mob ? .38 : .38;
+    const k = .38, A = .162;
     const iwE = Math.min(H / (7 * k + .684), mob ? W * .5 : 440);
-    const iw = iwE * (1.12 - .12 * p);
-    const gap = (.162 + (k - .162) * p) * iw;
+    const iw = iwE * (1.12 - .12 * clamp(p * 1.2, 0, 1));
+    // una pieza a la vez: el paso j separa la pieza j del resto y muestra su etiqueta
+    const step = p * 8;
+    const sm = t => t * t * (3 - 2 * t);
+    let y = 0, total = 0;
+    rows.forEach((r, i) => {
+      r.style.transform = 'translateY(' + y.toFixed(1) + 'px)';
+      const s = sm(clamp(step - i, 0, 1));
+      y += (A + (k - A) * s) * iw;
+      if (i === 6) total = y;
+    });
     stack.style.setProperty('--iw', iw.toFixed(1) + 'px');
-    stack.style.height = (7 * gap + iw * .684).toFixed(1) + 'px';
-    rows.forEach((r, i) => { r.style.transform = 'translateY(' + (i * gap).toFixed(1) + 'px)'; });
-    cos.forEach((c, i) => { c.style.opacity = clamp((p - .45 - i * .06) / .12, 0, 1).toFixed(2); });
-    xhint.style.opacity = p > .05 ? 0 : 1;
+    stack.style.height = (total + iw * .684).toFixed(1) + 'px';
+    cos.forEach((c, i) => {
+      const s = clamp((step - i) * 1.6, 0, 1);
+      c.style.opacity = s.toFixed(2);
+      c.style.transform = 'translateX(' + ((1 - s) * (i % 2 ? 24 : -24)).toFixed(1) + 'px)';
+      c.classList.toggle('now', step >= i && step < i + 1);
+    });
+    xhint.style.opacity = p > .02 ? 0 : 1;
   }
 
   /* ---------- texto que se ilumina ---------- */
@@ -685,7 +700,7 @@ footer ul{margin:0;padding-left:1.1rem;display:grid;gap:.4rem}
     // explosión
     const xr = xstage.getBoundingClientRect();
     const raw = clamp((68 - xr.top) / Math.max(1, xr.height - xsticky.clientHeight), 0, 1);
-    explode(RM ? 1 : (t => t * t * (3 - 2 * t))(clamp((raw - .08) / .8, 0, 1)));
+    explode(RM ? 1 : clamp((raw - .05) / .87, 0, 1));
     let cur = '';
     document.querySelectorAll('main section[id]').forEach(sec => { if (sec.getBoundingClientRect().top < vh * .4) cur = sec.id; });
     document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + cur));
